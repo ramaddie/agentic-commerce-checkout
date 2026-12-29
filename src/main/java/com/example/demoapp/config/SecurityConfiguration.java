@@ -1,5 +1,6 @@
 package com.example.demoapp.config;
 
+import com.example.demoapp.controller.CommerceController;
 import com.example.demoapp.controller.UserRequestController;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,10 +16,13 @@ public class SecurityConfiguration
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception
     {
-        http.securityMatcher(UserRequestController.CONTEXT_PATH + "/**")
+        http.securityMatcher(
+                        UserRequestController.CONTEXT_PATH + "/**",
+                        CommerceController.COMMERCE_V_1 + "/**")
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(UserRequestController.CONTEXT_PATH + UserRequestController.VER_1_REQUEST_PATH).permitAll()
                         .requestMatchers(UserRequestController.CONTEXT_PATH + UserRequestController.VER_2_REQUEST_PATH).permitAll()
+                        .requestMatchers(CommerceController.COMMERCE_V_1 + "/**").permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.disable());
         return http.build();

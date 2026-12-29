@@ -17,14 +17,14 @@ import jakarta.validation.Path;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import java.util.Objects;
-import java.util.Set;
+
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 @Service
 @Slf4j
-public class RequestHandler
+public class UserService
 {
     private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
@@ -37,7 +37,7 @@ public class RequestHandler
     }
 
     public void prettyPrint(Object obj)
-    {
+    {   
         try
         {
             log.info(objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj));

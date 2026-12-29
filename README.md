@@ -111,3 +111,76 @@ Basic REST interface that can handle JSON, XML or x-www-form-urlencoded requests
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
+## Agentic Commerce (mock)
+
+Explores what an agentic-commerce transaction API might look like, shaped loosely after Google's
+[Universal Commerce Protocol (UCP)](https://ucp.dev/) checkout flow handing off to the
+[Agent Payments Protocol (AP2)](https://ap2-protocol.org/) mandate pattern (Checkout Mandate ->
+Payment Mandate -> transaction result).
+
+**This is a simplified mock, not a spec-compliant implementation.** Mandates are plain in-memory
+DTOs, not signed Verifiable Credentials — there is no cryptographic signing/verification, no real
+payment instrument or processor, and no OAuth identity linking. State is in-memory only and does
+not survive a restart. Do not route real payment data through it.
+
+### 1. Create a checkout session
+
+`POST http://localhost:8080/commerce/v1/checkout-sessions`
+
+    curl --location --request POST 'http://localhost:8080/commerce/v1/checkout-sessions' \
+    --header 'Content-Type: application/json' \
+    --data-raw '{
+      "lineItems": [
+        { "itemId": "sku-1", "title": "Espresso Grinder", "quantity": 1, "unitPrice": 120.00 }
+      ],
+      "buyer": { "fullName": "Jane Doe", "email": "jane.doe@example.com" },
+      "currency": "USD"
+    }'
+
+Returns the created `CheckoutSession` (id, computed `subtotal`/`total`, `status: OPEN`).
+
+### 2. Issue a Checkout Mandate against that session
+
+`POST http://localhost:8080/commerce/v1/checkout-mandates`
+
+    curl --location --request POST 'http://localhost:8080/commerce/v1/checkout-mandates' \
+    --header 'Content-Type: application/json' \
+    --data-raw '{
+      "checkoutSessionId": "<id from step 1>",
+      "agentId": "agent-123"
+    }'
+
+Locks in the session's total as `authorizedAmount`. A second mandate against the same session
+returns `409 Conflict`.
+
+### 3. Issue a Payment Mandate and process the transaction
+
+`POST http://localhost:8080/commerce/v1/payment-mandates`
+
+    curl --location --request POST 'http://localhost:8080/commerce/v1/payment-mandates' \
+    --header 'Content-Type: application/json' \
+    --data-raw '{
+      "checkoutMandateId": "<id from step 2>",
+      "agentId": "agent-123",
+      "paymentInstrumentRef": "instrument-abc"
+    }'
+
+Returns a `TransactionResult` with `status: APPROVED` or `DECLINED`. The mock decline rules,
+useful for demoing both outcomes deterministically:
+- `paymentInstrumentRef` starting with `decline-` always declines
+- amounts over `5000.00` always decline
+
+### 4. Look up a transaction later
+
+`GET http://localhost:8080/commerce/v1/transactions/{transactionId}`
+
+### Validation and errors
+
+Request validation reuses the same `jakarta.validation` annotations and `ErrorResponse`/
+`ValidationError` shape as the `/demoAPI` endpoints above (e.g. a missing `buyer` or empty
+`lineItems` returns `400` with a `validationErrors` list). Unknown checkout session/mandate/
+transaction ids return `404`; issuing a second mandate against an already-mandated session
+returns `409`.
+
+<p align="right">(<a href="#top">back to top</a>)</p>
+

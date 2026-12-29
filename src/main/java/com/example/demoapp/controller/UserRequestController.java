@@ -2,9 +2,8 @@ package com.example.demoapp.controller;
 
 import com.example.demoapp.model.api.UserRequest;
 import com.example.demoapp.model.api.UserResponse;
-import com.example.demoapp.model.api.User;
 import com.example.demoapp.model.exceptions.RequestProcessingException;
-import com.example.demoapp.service.RequestHandler;
+import com.example.demoapp.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +23,7 @@ public class UserRequestController
     public static final String VER_2_REQUEST_PATH = "/v2/request";
 
     @Autowired
-    RequestHandler requestHandler;
+    UserService userService;
 
     @PostMapping(value = VER_2_REQUEST_PATH,
             consumes =  MediaType.APPLICATION_JSON_VALUE,
@@ -33,7 +32,7 @@ public class UserRequestController
             throws RequestProcessingException
     {
         log.info("Incoming Request was JSON, using ver 2 handling!");
-        return requestHandler.handleIncomingRequestString(jsonRequest);
+        return userService.handleIncomingRequestString(jsonRequest);
     }
 
     @PostMapping(value = VER_1_REQUEST_PATH,
@@ -43,7 +42,7 @@ public class UserRequestController
             throws RequestProcessingException
     {
         log.info("Incoming Request was JSON, using ver 1 handling!");
-        return requestHandler.generateResponse(request);
+        return userService.generateResponse(request);
     }
 
     @PostMapping(value = VER_1_REQUEST_PATH,
@@ -53,7 +52,7 @@ public class UserRequestController
             throws RequestProcessingException
     {
         log.info("Incoming Request was XML!");
-        return requestHandler.generateResponse(request);
+        return userService.generateResponse(request);
     }
 
     @PostMapping(value = VER_1_REQUEST_PATH,
@@ -63,7 +62,7 @@ public class UserRequestController
             throws RequestProcessingException
     {
         log.info("Incoming Request was x-www-form-urlencoded!");
-        return requestHandler.handleIncomingRequestFormUrlEncoded(messageId, firstName, lastName, userId);
+        return userService.handleIncomingRequestFormUrlEncoded(messageId, firstName, lastName, userId);
     }
 
 }
