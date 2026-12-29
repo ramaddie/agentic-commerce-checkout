@@ -1,5 +1,7 @@
 package com.example.demoapp.controller;
 
+import com.example.demoapp.model.exceptions.CommerceConflictException;
+import com.example.demoapp.model.exceptions.CommerceResourceNotFoundException;
 import com.example.demoapp.model.api.ErrorResponse;
 import com.example.demoapp.model.api.ValidationError;
 import com.example.demoapp.model.exceptions.ConstraintsValidationException;
@@ -79,6 +81,30 @@ public class ExceptionHandlers
                 .errorDescription(HttpStatus.BAD_REQUEST.getReasonPhrase())
                 .errorMessage("Fix all errors in request before retrying")
                 .validationErrors(errors)
+                .build();
+    }
+
+    @ExceptionHandler(CommerceResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ResponseBody
+    public ErrorResponse handleCommerceResourceNotFoundException(CommerceResourceNotFoundException e)
+    {
+        return ErrorResponse.builder()
+                .errorCode(HttpStatus.NOT_FOUND.value() + "")
+                .errorDescription(HttpStatus.NOT_FOUND.getReasonPhrase())
+                .errorMessage(e.getMessage())
+                .build();
+    }
+
+    @ExceptionHandler(CommerceConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ResponseBody
+    public ErrorResponse handleCommerceConflictException(CommerceConflictException e)
+    {
+        return ErrorResponse.builder()
+                .errorCode(HttpStatus.CONFLICT.value() + "")
+                .errorDescription(HttpStatus.CONFLICT.getReasonPhrase())
+                .errorMessage(e.getMessage())
                 .build();
     }
 
