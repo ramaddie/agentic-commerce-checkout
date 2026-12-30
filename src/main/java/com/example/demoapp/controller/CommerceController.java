@@ -1,12 +1,13 @@
 package com.example.demoapp.controller;
 
-import com.example.demoapp.model.CheckoutMandate;
-import com.example.demoapp.model.CheckoutSession;
+import com.example.demoapp.model.agenticCommerce.CheckoutMandate;
+import com.example.demoapp.model.agenticCommerce.CheckoutSession;
 import com.example.demoapp.model.api.CreateCheckoutMandateRequest;
 import com.example.demoapp.model.api.CreateCheckoutSessionRequest;
 import com.example.demoapp.model.api.CreatePaymentMandateRequest;
-import com.example.demoapp.model.TransactionResult;
+import com.example.demoapp.model.agenticCommerce.TransactionResult;
 import com.example.demoapp.service.CommerceTransactionService;
+import com.example.demoapp.service.IdempotencyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +28,7 @@ public class CommerceController
     public static final String COMMERCE_V_1 = "/commerce/v1";
 
     private final CommerceTransactionService commerceTransactionService;
+    private final IdempotencyService idempotencyService;
 
     @PostMapping("/checkout-sessions")
     @ResponseStatus(HttpStatus.CREATED)
@@ -50,9 +52,15 @@ public class CommerceController
 
     @PostMapping("/payment-mandates")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransactionResult issuePaymentMandate(@RequestBody @Valid CreatePaymentMandateRequest request)
+    public TransactionResult issuePaymentMandate(
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestBody @Valid CreatePaymentMandateRequest request)
     {
-        return commerceTransactionService.issuePaymentMandateAndProcess(request);
+        return idempotencyService.execute(
+                request.getAgentId(),
+                idempotencyKey,
+                request,
+                () -> commerceTransactionService.issuePaymentMandateAndProcess(request));
     }
 
     @GetMapping("/transactions/{transactionId}")

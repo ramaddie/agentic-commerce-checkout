@@ -1,16 +1,12 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
+import lombok.extern.jackson.Jacksonized;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
+@Value
 @Builder(toBuilder = true)
 public class CheckoutSession
 {

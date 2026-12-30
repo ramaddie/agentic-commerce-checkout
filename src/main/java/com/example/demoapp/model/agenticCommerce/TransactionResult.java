@@ -1,16 +1,12 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
-import lombok.AllArgsConstructor;
+import lombok.Value;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
+@Value
 @Builder(toBuilder = true)
 public class TransactionResult
 {

@@ -1,21 +1,25 @@
 package com.example.demoapp.service;
 
-import com.example.demoapp.model.CheckoutMandate;
-import com.example.demoapp.model.CheckoutSession;
-import com.example.demoapp.model.CheckoutSessionStatus;
+import com.example.demoapp.model.agenticCommerce.CheckoutMandate;
+import com.example.demoapp.model.agenticCommerce.CheckoutSession;
+import com.example.demoapp.model.agenticCommerce.CheckoutSessionStatus;
 import com.example.demoapp.model.exceptions.CommerceConflictException;
+import com.example.demoapp.model.exceptions.CommerceForbiddenException;
 import com.example.demoapp.model.exceptions.CommerceResourceNotFoundException;
 import com.example.demoapp.model.api.CreateCheckoutMandateRequest;
 import com.example.demoapp.model.api.CreateCheckoutSessionRequest;
 import com.example.demoapp.model.api.CreatePaymentMandateRequest;
-import com.example.demoapp.model.LineItem;
-import com.example.demoapp.model.PaymentMandate;
-import com.example.demoapp.model.TransactionResult;
-import com.example.demoapp.model.TransactionStatus;
+import com.example.demoapp.model.agenticCommerce.LineItem;
+import com.example.demoapp.model.agenticCommerce.PaymentMandate;
+import com.example.demoapp.model.agenticCommerce.TransactionResult;
+import com.example.demoapp.model.agenticCommerce.TransactionStatus;
+import com.example.demoapp.repository.mandate.MandateUsageRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and none of the mandates issued here carry real cryptographic proof of consent.
  */
 @Service
+@RequiredArgsConstructor
 public class CommerceTransactionService
 {
     /** Declines any payment mandate above this amount, so the decline path is easy to demo. */
@@ -38,6 +43,8 @@ public class CommerceTransactionService
     private final Map<String, PaymentMandate> paymentMandates = new ConcurrentHashMap<>();
     private final Map<String, TransactionResult> transactionResults = new ConcurrentHashMap<>();
 
+    private final MandateUsageRepository mandateUsageRepository;
+
     public CheckoutSession createCheckoutSession(CreateCheckoutSessionRequest request)
     {
         BigDecimal subtotal = request.getLineItems().stream()
@@ -46,7 +53,7 @@ public class CommerceTransactionService
 
         CheckoutSession session = CheckoutSession.builder()
                 .id(newId("checkout"))
-                .lineItems(request.getLineItems())
+                .lineItems(List.copyOf(request.getLineItems()))
                 .buyer(request.getBuyer())
                 .currency(request.getCurrency())
                 .subtotal(subtotal)
@@ -78,6 +85,17 @@ public class CommerceTransactionService
                     "Checkout session " + session.getId() + " already has a mandate issued against it");
         }
 
+        CheckoutSession updated = session.toBuilder()
+                .status(CheckoutSessionStatus.MANDATE_ISSUED)
+                .build();
+
+        // only succeeds if the session hasn't changed since we read it
+        if (!checkoutSessions.replace(session.getId(), session, updated))
+        {
+            throw new CommerceConflictException(
+                    "Checkout session " + session.getId() + " already has a mandate issued against it");
+        }
+
         CheckoutMandate mandate = CheckoutMandate.builder()
                 .id(newId("checkout-mandate"))
                 .checkoutSessionId(session.getId())
@@ -88,7 +106,6 @@ public class CommerceTransactionService
                 .build();
 
         checkoutMandates.put(mandate.getId(), mandate);
-        checkoutSessions.put(session.getId(), session.toBuilder().status(CheckoutSessionStatus.MANDATE_ISSUED).build());
         return mandate;
     }
 
@@ -106,20 +123,46 @@ public class CommerceTransactionService
     {
         CheckoutMandate checkoutMandate = getCheckoutMandate(request.getCheckoutMandateId());
 
-        PaymentMandate paymentMandate = PaymentMandate.builder()
-                .id(newId("payment-mandate"))
-                .checkoutMandateId(checkoutMandate.getId())
-                .agentId(request.getAgentId())
-                .paymentInstrumentRef(request.getPaymentInstrumentRef())
-                .amount(checkoutMandate.getAuthorizedAmount())
-                .currency(checkoutMandate.getCurrency())
-                .issuedAt(Instant.now())
-                .build();
-        paymentMandates.put(paymentMandate.getId(), paymentMandate);
+        if (!checkoutMandate.getAgentId().equals(request.getAgentId()))
+        {
+            throw new CommerceForbiddenException("This agent cannot pay against this checkout mandate");
+        }
 
-        TransactionResult result = processTransaction(paymentMandate);
-        transactionResults.put(result.getTransactionId(), result);
-        return result;
+        // claim the mandate before doing anything with money
+        if (!mandateUsageRepository.claim(checkoutMandate.getId()))
+        {
+            throw new CommerceConflictException(
+                    "Checkout mandate " + checkoutMandate.getId() + " has already been used");
+        }
+
+        boolean approved = false;
+        try
+        {
+            PaymentMandate paymentMandate = PaymentMandate.builder()
+                    .id(newId("payment-mandate"))
+                    .checkoutMandateId(checkoutMandate.getId())
+                    .agentId(request.getAgentId())
+                    .paymentInstrumentRef(request.getPaymentInstrumentRef())
+                    .amount(checkoutMandate.getAuthorizedAmount())
+                    .currency(checkoutMandate.getCurrency())
+                    .issuedAt(Instant.now())
+                    .build();
+            paymentMandates.put(paymentMandate.getId(), paymentMandate);
+
+            TransactionResult result = processTransaction(paymentMandate);
+            transactionResults.put(result.getTransactionId(), result);
+
+            approved = result.getStatus() == TransactionStatus.APPROVED;
+            return result;
+        }
+        finally
+        {
+            // give the mandate back unless the payment was approved
+            if (!approved)
+            {
+                mandateUsageRepository.release(checkoutMandate.getId());
+            }
+        }
     }
 
     public TransactionResult getTransactionResult(String transactionId)

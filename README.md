@@ -190,4 +190,3 @@ Basic REST interface that can handle JSON, XML or x-www-form-urlencoded requests
       ]
     }
 
-<p align="right">(<a href="#top">back to top</a>)</p>
