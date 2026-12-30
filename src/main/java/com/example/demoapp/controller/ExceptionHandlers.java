@@ -3,6 +3,7 @@ package com.example.demoapp.controller;
 import com.example.demoapp.model.exceptions.*;
 import com.example.demoapp.model.api.ErrorResponse;
 import com.example.demoapp.model.api.ValidationError;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.validation.BindingResult;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @ControllerAdvice
+@Slf4j
 public class ExceptionHandlers
 {
 
@@ -26,11 +28,13 @@ public class ExceptionHandlers
     @ResponseBody
     private ErrorResponse handleRequestProcessingException(RequestProcessingException e)
     {
+
+        log.error("Unhandled exception", e);
+
         return ErrorResponse.builder()
                 .errorCode(HttpStatus.INTERNAL_SERVER_ERROR.value() + "")
                 .errorDescription(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
                 .errorMessage("An error occurred while processing the request")
-                .errorDetail(e.getMessage())
                 .build();
     }
 
@@ -152,6 +156,18 @@ public class ExceptionHandlers
                 .errorCode(HttpStatus.BAD_REQUEST.value() + "")
                 .errorDescription(HttpStatus.BAD_REQUEST.getReasonPhrase())
                 .errorMessage("Missing required header: " + e.getHeaderName())
+                .build();
+    }
+
+    @ExceptionHandler(CommerceForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ResponseBody
+    public ErrorResponse handleCommerceForbiddenException(CommerceForbiddenException e)
+    {
+        return ErrorResponse.builder()
+                .errorCode(HttpStatus.FORBIDDEN.value() + "")
+                .errorDescription(HttpStatus.FORBIDDEN.getReasonPhrase())
+                .errorMessage(e.getMessage())
                 .build();
     }
 }

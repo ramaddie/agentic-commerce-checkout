@@ -171,6 +171,12 @@ useful for demoing both outcomes deterministically:
 - `paymentInstrumentRef` starting with `decline-` always declines
 - amounts over `5000.00` always decline
 
+#### Agent check
+
+The paying `agentId` must match the one the checkout mandate was issued to, otherwise the request
+returns `403`. The check runs before the mandate is claimed, so a rejected agent can't tie up the
+mandate. `agentId` is self-reported, so this is not authentication.
+
 #### Idempotency
 
 Payment requests require an `Idempotency-Key` header. The client generates it (a UUID works),

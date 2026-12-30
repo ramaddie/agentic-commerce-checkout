@@ -25,6 +25,6 @@ public class LineItem
     private int quantity;
 
     @DecimalMin(value = "0.0", inclusive = false, message = "unitPrice must be greater than 0")
-    @NotNull
+    @NotNull(message = "unitPrice is a required field")
     private BigDecimal unitPrice;
 }

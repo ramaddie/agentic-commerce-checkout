@@ -21,7 +21,7 @@ import java.util.List;
 public class CreateCheckoutSessionRequest
 {
     @NotEmpty(message = "lineItems must contain at least one item")
-    private List<@Valid LineItem> lineItems;
+    private List<@NotNull(message = "line items cannot be null") @Valid LineItem> lineItems;
 
     @NotNull(message = "buyer is a required field")
     @Valid

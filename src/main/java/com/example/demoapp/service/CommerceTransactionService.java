@@ -4,6 +4,7 @@ import com.example.demoapp.model.agenticCommerce.CheckoutMandate;
 import com.example.demoapp.model.agenticCommerce.CheckoutSession;
 import com.example.demoapp.model.agenticCommerce.CheckoutSessionStatus;
 import com.example.demoapp.model.exceptions.CommerceConflictException;
+import com.example.demoapp.model.exceptions.CommerceForbiddenException;
 import com.example.demoapp.model.exceptions.CommerceResourceNotFoundException;
 import com.example.demoapp.model.api.CreateCheckoutMandateRequest;
 import com.example.demoapp.model.api.CreateCheckoutSessionRequest;
@@ -84,6 +85,17 @@ public class CommerceTransactionService
                     "Checkout session " + session.getId() + " already has a mandate issued against it");
         }
 
+        CheckoutSession updated = session.toBuilder()
+                .status(CheckoutSessionStatus.MANDATE_ISSUED)
+                .build();
+
+        // only succeeds if the session hasn't changed since we read it
+        if (!checkoutSessions.replace(session.getId(), session, updated))
+        {
+            throw new CommerceConflictException(
+                    "Checkout session " + session.getId() + " already has a mandate issued against it");
+        }
+
         CheckoutMandate mandate = CheckoutMandate.builder()
                 .id(newId("checkout-mandate"))
                 .checkoutSessionId(session.getId())
@@ -94,7 +106,6 @@ public class CommerceTransactionService
                 .build();
 
         checkoutMandates.put(mandate.getId(), mandate);
-        checkoutSessions.put(session.getId(), session.toBuilder().status(CheckoutSessionStatus.MANDATE_ISSUED).build());
         return mandate;
     }
 
@@ -111,6 +122,11 @@ public class CommerceTransactionService
     public TransactionResult issuePaymentMandateAndProcess(CreatePaymentMandateRequest request)
     {
         CheckoutMandate checkoutMandate = getCheckoutMandate(request.getCheckoutMandateId());
+
+        if (!checkoutMandate.getAgentId().equals(request.getAgentId()))
+        {
+            throw new CommerceForbiddenException("This agent cannot pay against this checkout mandate");
+        }
 
         // claim the mandate before doing anything with money
         if (!mandateUsageRepository.claim(checkoutMandate.getId()))

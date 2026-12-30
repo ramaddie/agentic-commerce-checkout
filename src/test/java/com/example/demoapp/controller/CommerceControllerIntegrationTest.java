@@ -267,4 +267,41 @@ class CommerceControllerIntegrationTest
         mockMvc.perform(payment(UUID.randomUUID().toString(), mandateId, "instrument-abc"))
                 .andExpect(jsonPath("$.status").value("APPROVED"));
     }
+
+    @Test
+    void aDifferentAgentCannotPayTheMandate() throws Exception
+    {
+        String mandateId = issueCheckoutMandate(createCheckoutSession(CHECKOUT_SESSION_REQUEST));
+
+        mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "checkoutMandateId": "%s", "agentId": "agent-999",
+                              "paymentInstrumentRef": "instrument-abc" }
+                            """.formatted(mandateId)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aLineItemWithoutAUnitPriceIsRejected() throws Exception
+    {
+        mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/checkout-sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CHECKOUT_SESSION_REQUEST.replace(", \"unitPrice\": 120.00", "")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aNullLineItemIsRejected() throws Exception
+    {
+        mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/checkout-sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "lineItems": [null],
+                              "buyer": { "fullName": "Jane Doe", "email": "jane.doe@example.com" },
+                              "currency": "USD" }
+                            """))
+                .andExpect(status().isBadRequest());
+    }
 }
