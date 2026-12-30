@@ -117,4 +117,4 @@ Errors share one shape. `validationErrors` and `errorDetail` appear only when re
 | 404 | Unknown session, mandate or transaction ID |
 | 409 | Session already has a mandate, mandate already used or same key still in progress |
 | 422 | Idempotency key reused with a different body, or blank |
-| 500 | Anything unhandled, including a wrong method or content type; `errorDetail` carries the exception message |
+| 500 | Anything unhandled, including a wrong method or content type; `errorDetail` is omitted, and the exception is logged on the server |
