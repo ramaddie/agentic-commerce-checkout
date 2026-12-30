@@ -1,0 +1,88 @@
+sequenceDiagram
+    autonumber
+    actor Agent
+    participant API as CommerceController
+    participant Idem as IdempotencyService
+    participant Svc as CommerceTransactionService
+    participant Keys as IdempotencyRepository
+    participant Usage as MandateUsageRepository
+
+    Note over Agent,Usage: All data is held in memory and lost on restart
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Agent,Svc: Step 1 - Create a checkout session
+    Agent->>API: POST /checkout-sessions (line items, buyer, currency)
+    API->>Svc: createCheckoutSession
+    Svc->>Svc: total the cart, save session as OPEN
+    Svc-->>Agent: 201 CheckoutSession
+    end
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Agent,Svc: Step 2 - Issue a checkout mandate
+    Agent->>API: POST /checkout-mandates (checkoutSessionId, agentId)
+    API->>Svc: issueCheckoutMandate
+    alt session not found
+        Svc-->>Agent: 404
+    else session not OPEN, or another request changed it first
+        Svc-->>Agent: 409
+    else session is OPEN
+        Svc->>Svc: atomically mark session MANDATE_ISSUED
+        Svc->>Svc: save CheckoutMandate (agentId, authorized amount)
+        Svc-->>Agent: 201 CheckoutMandate
+    end
+    end
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Agent,Usage: Step 3 - Pay against the mandate
+    Agent->>API: POST /payment-mandates + Idempotency-Key header
+    Note over API: Missing header or invalid body returns 400
+    API->>Idem: execute(agentId, key, request, payment action)
+    Note over Idem: Blank key returns 422
+    Idem->>Keys: claim(agentId:key, request hash)
+
+    alt key already used
+        Keys-->>Idem: existing record
+        alt different request body
+            Idem-->>Agent: 422
+        else first request still in progress
+            Idem-->>Agent: 409
+        else first request completed
+            Idem-->>Agent: 201 saved TransactionResult (no second charge)
+        end
+    else new key
+        Idem->>Svc: issuePaymentMandateAndProcess
+        Svc->>Svc: look up checkout mandate
+        alt mandate not found
+            Svc-->>Idem: not found error
+            Idem->>Keys: release key
+            Idem-->>Agent: 404
+        else agentId does not match the mandate
+            Svc-->>Idem: forbidden error
+            Idem->>Keys: release key
+            Idem-->>Agent: 403
+        else agent matches
+            Svc->>Usage: claim(checkoutMandateId)
+            alt mandate already claimed
+                Svc-->>Idem: conflict error
+                Idem->>Keys: release key
+                Idem-->>Agent: 409
+            else mandate claimed
+                Svc->>Svc: create PaymentMandate from the mandate amount
+                Svc->>Svc: process payment and save TransactionResult
+                opt DECLINED (decline- instrument or amount over 5,000)
+                    Svc->>Usage: release mandate so it can be retried
+                end
+                Svc-->>Idem: TransactionResult
+                Idem->>Keys: save result under the key
+                Idem-->>Agent: 201 APPROVED or DECLINED
+            end
+        end
+    end
+    end
+
+    rect rgba(128, 128, 128, 0.1)
+    Note over Agent,Svc: Step 4 - Look up the result
+    Agent->>API: GET /transactions/{transactionId}
+    API->>Svc: getTransactionResult
+    Svc-->>Agent: 200 TransactionResult, or 404
+    end
