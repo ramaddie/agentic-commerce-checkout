@@ -1,4 +1,4 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
 public enum CheckoutSessionStatus
 {

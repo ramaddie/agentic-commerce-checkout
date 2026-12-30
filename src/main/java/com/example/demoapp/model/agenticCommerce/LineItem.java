@@ -1,19 +1,17 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotNull;
+import lombok.*;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import lombok.extern.jackson.Jacksonized;
 
 import java.math.BigDecimal;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
+@Value
+@Jacksonized
 @Builder(toBuilder = true)
 public class LineItem
 {
@@ -27,5 +25,6 @@ public class LineItem
     private int quantity;
 
     @DecimalMin(value = "0.0", inclusive = false, message = "unitPrice must be greater than 0")
+    @NotNull
     private BigDecimal unitPrice;
 }

@@ -1,9 +1,6 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,9 +10,7 @@ import java.time.Instant;
  * the cart's contents and price. A real AP2 Checkout Mandate is a signed Verifiable Credential;
  * this is a plain in-memory object with no cryptographic proof attached.
  */
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
+@Value
 @Builder(toBuilder = true)
 public class CheckoutMandate
 {

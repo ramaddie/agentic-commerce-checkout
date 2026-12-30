@@ -8,7 +8,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -49,6 +53,7 @@ class CommerceControllerIntegrationTest
 
         mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .content("""
                                 {
                                   "checkoutMandateId": "%s",
@@ -69,6 +74,7 @@ class CommerceControllerIntegrationTest
 
         mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .content("""
                                 {
                                   "checkoutMandateId": "%s",
@@ -89,6 +95,7 @@ class CommerceControllerIntegrationTest
 
         mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .content("""
                                 {
                                   "checkoutMandateId": "%s",
@@ -180,5 +187,84 @@ class CommerceControllerIntegrationTest
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.total").value(120.00));
+    }
+
+    //IDEMPOTENCY TEST HELPER
+    private MockHttpServletRequestBuilder payment(String key, String mandateId, String instrument)
+    {
+        return post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "checkoutMandateId": "%s",
+                      "agentId": "agent-123",
+                      "paymentInstrumentRef": "%s"
+                    }
+                    """.formatted(mandateId, instrument));
+    }
+
+    @Test
+    void retryWithSameKeyReturnsTheOriginalTransaction() throws Exception
+    {
+        String mandateId = issueCheckoutMandate(createCheckoutSession(CHECKOUT_SESSION_REQUEST));
+        String key = UUID.randomUUID().toString();
+
+        String first = mockMvc.perform(payment(key, mandateId, "instrument-abc"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String second = mockMvc.perform(payment(key, mandateId, "instrument-abc"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String firstId = JsonPath.read(first, "$.transactionId");
+        String secondId = JsonPath.read(second, "$.transactionId");
+        assertEquals(firstId, secondId);
+    }
+
+    @Test
+    void reusingAKeyWithADifferentBodyIsRejected() throws Exception
+    {
+        String mandateId = issueCheckoutMandate(createCheckoutSession(CHECKOUT_SESSION_REQUEST));
+        String key = UUID.randomUUID().toString();
+
+        mockMvc.perform(payment(key, mandateId, "instrument-abc"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(payment(key, mandateId, "instrument-xyz"))
+                .andExpect(status().is(422));
+    }
+
+    @Test
+    void paymentWithoutAKeyIsRejected() throws Exception
+    {
+        mockMvc.perform(post(CommerceController.COMMERCE_V_1 + "/payment-mandates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "checkoutMandateId": "any", "agentId": "agent-123",
+                              "paymentInstrumentRef": "instrument-abc" }
+                            """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aPaidMandateCannotBeChargedAgainWithANewKey() throws Exception
+    {
+        String mandateId = issueCheckoutMandate(createCheckoutSession(CHECKOUT_SESSION_REQUEST));
+
+        mockMvc.perform(payment(UUID.randomUUID().toString(), mandateId, "instrument-abc"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(payment(UUID.randomUUID().toString(), mandateId, "instrument-abc"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void aDeclinedMandateCanBeRetriedWithAnotherInstrument() throws Exception
+    {
+        String mandateId = issueCheckoutMandate(createCheckoutSession(CHECKOUT_SESSION_REQUEST));
+
+        mockMvc.perform(payment(UUID.randomUUID().toString(), mandateId, "decline-this-card"))
+                .andExpect(jsonPath("$.status").value("DECLINED"));
+        mockMvc.perform(payment(UUID.randomUUID().toString(), mandateId, "instrument-abc"))
+                .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 }

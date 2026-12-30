@@ -1,7 +1,7 @@
 package com.example.demoapp.model.api;
 
-import com.example.demoapp.model.Buyer;
-import com.example.demoapp.model.LineItem;
+import com.example.demoapp.model.agenticCommerce.Buyer;
+import com.example.demoapp.model.agenticCommerce.LineItem;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,8 +21,7 @@ import java.util.List;
 public class CreateCheckoutSessionRequest
 {
     @NotEmpty(message = "lineItems must contain at least one item")
-    @Valid
-    private List<LineItem> lineItems;
+    private List<@Valid LineItem> lineItems;
 
     @NotNull(message = "buyer is a required field")
     @Valid

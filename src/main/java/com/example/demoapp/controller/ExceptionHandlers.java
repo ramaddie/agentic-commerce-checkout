@@ -1,17 +1,14 @@
 package com.example.demoapp.controller;
 
-import com.example.demoapp.model.exceptions.CommerceConflictException;
-import com.example.demoapp.model.exceptions.CommerceResourceNotFoundException;
+import com.example.demoapp.model.exceptions.*;
 import com.example.demoapp.model.api.ErrorResponse;
 import com.example.demoapp.model.api.ValidationError;
-import com.example.demoapp.model.exceptions.ConstraintsValidationException;
-import com.example.demoapp.model.exceptions.FailureException;
-import com.example.demoapp.model.exceptions.RequestProcessingException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -134,4 +131,27 @@ public class ExceptionHandlers
                 .build();
     }
 
+    @ExceptionHandler(IdempotencyKeyReuseException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+    @ResponseBody
+    public ErrorResponse handleIdempotencyKeyReuseException(IdempotencyKeyReuseException e)
+    {
+        return ErrorResponse.builder()
+                .errorCode(HttpStatus.UNPROCESSABLE_CONTENT.value() + "")
+                .errorDescription(HttpStatus.UNPROCESSABLE_CONTENT.getReasonPhrase())
+                .errorMessage(e.getMessage())
+                .build();
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ResponseBody
+    public ErrorResponse handleMissingRequestHeaderException(MissingRequestHeaderException e)
+    {
+        return ErrorResponse.builder()
+                .errorCode(HttpStatus.BAD_REQUEST.value() + "")
+                .errorDescription(HttpStatus.BAD_REQUEST.getReasonPhrase())
+                .errorMessage("Missing required header: " + e.getHeaderName())
+                .build();
+    }
 }

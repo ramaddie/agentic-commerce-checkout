@@ -1,16 +1,13 @@
-package com.example.demoapp.model;
+package com.example.demoapp.model.agenticCommerce;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import lombok.extern.jackson.Jacksonized;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
+@Value
+@Jacksonized
 @Builder(toBuilder = true)
 public class Buyer
 {
