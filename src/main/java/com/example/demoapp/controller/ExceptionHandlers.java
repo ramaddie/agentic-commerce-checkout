@@ -29,7 +29,7 @@ public class ExceptionHandlers
     private ErrorResponse handleRequestProcessingException(RequestProcessingException e)
     {
 
-        log.error("Unhandled exception", e);
+        log.error("Unhandled RequestProcessingException exception", e);
 
         return ErrorResponse.builder()
                 .errorCode(HttpStatus.INTERNAL_SERVER_ERROR.value() + "")
@@ -127,11 +127,12 @@ public class ExceptionHandlers
     @ResponseBody
     private ErrorResponse handleGenericException(Exception e)
     {
+        log.error("Unhandled Exception exception", e);
+
         return ErrorResponse.builder()
                 .errorCode(HttpStatus.INTERNAL_SERVER_ERROR.value() + "")
                 .errorDescription(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
                 .errorMessage("Unexpected exception was thrown")
-                .errorDetail(e.getMessage())
                 .build();
     }
 
